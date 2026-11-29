@@ -25,6 +25,10 @@ Canonical strategy: [`house/DOCS_STRATEGY.md`](https://github.com/sunveda/data/b
 
 ---
 
+## Daiboju sign-up preview (2026-11-29)
+
+[Site PR #81](https://github.com/sunveda/sunveda.tech/pull/81) syncs the seven-language sign-up form and iOS installation guide from [Daiboju PR #9](https://github.com/sunveda/daiboju/pull/9). The site retains its own API origin and launch gate. Native-speaker translation review and push delivery on physical phones are pending.
+
 ## Vercel hosting migration — manual steps
 
 No AI agent has Vercel or Cloudflare dashboard access, so this cutover cannot
