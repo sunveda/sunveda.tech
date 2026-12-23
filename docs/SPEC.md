@@ -43,7 +43,7 @@ shipped/in-flight/planned status changes.
 | Event feedback video upload | shipped | Up to 8 minutes / 250 MB, Worker-mediated multipart upload to private APAC R2, signed capabilities, byte reservations, hourly cleanup of unfinished uploads |
 | Feedback video retention period | in-flight | Decision pending — see acceptance criteria below |
 | Feedback video phone-compatibility validation | in-flight | Only a generated MP4 round-trip has been verified; no real phone-recorded MP4/MOV sample tested yet |
-| Migrate main-site hosting from GitHub Pages to Vercel | in-flight | Repo prepped (`vercel.json`, `.gitignore`); Vercel project/domain/DNS cutover is a manual dashboard step outside agent access — see acceptance criteria below and `CONTEXT.md` blockers |
+| Publish the main site through Cloudflare and GitHub Pages | shipped | Pages publishes the root of `main` using the custom domain in `CNAME`. Cloudflare routes analytics and feedback requests to the Workers. |
 
 ## Acceptance criteria (current milestone)
 
@@ -52,14 +52,6 @@ Closing out A8 (private event feedback):
 - [ ] Decide and document the feedback video retention period.
 - [ ] Run a real phone-recorded MP4/MOV sample through the upload pipeline and confirm it plays back correctly.
 
-Vercel hosting migration (see `CONTEXT.md` blockers for the full runbook):
-
-- [ ] Import `sunveda/sunveda.tech` as a Vercel project (Framework preset "Other", no build/install command — `vercel.json` already sets this).
-- [ ] Add `sunveda.tech` (and `www.sunveda.tech` if used) as a domain on the Vercel project.
-- [ ] Update the Cloudflare DNS record for `sunveda.tech` to point at Vercel instead of GitHub Pages, keeping it **proxied** (orange-cloud) so the existing `sunveda-analytics-api` and feedback Worker routes keep intercepting `/api/analytics*`, `/analyse*`, and `/api/feedback/*` unchanged.
-- [ ] Verify every route (site, `/a/`, `/app/`, `/app/aedoko/`, `/feedback/`, `/privacy.html`, `/terms.html`, `/rsvp/`) on the live domain once cut over.
-- [ ] Only once Vercel is confirmed serving production traffic: disable GitHub Pages in repo Settings → Pages and remove the now-vestigial `CNAME` file, then record this as architecture revision A10 in `architecture.md` (A9 is Daiboju).
-
 ## Spec changelog
 
 - **2026-09-19** — Initial SPEC created from the existing `README.md`/`AGENTS.md` content as part of applying the house docs strategy from [`sunveda/data`](https://github.com/sunveda/data). No requirements changed — this captures what was already shipped/in-flight.
@@ -67,3 +59,5 @@ Vercel hosting migration (see `CONTEXT.md` blockers for the full runbook):
 - **2026-10-14** — Add Taxable as a SunVeda crypto tax calculator in development, alongside the live AEDoko application. The listing is an announcement, not a calculator launch.
 
 - **2026-11-04** — Prepare the 16-year experience update and Health App / Familiar development announcements, with matching catalogue counts, metadata and logos. Publication pending.
+
+- **2026-12-23** — Retired the planned Vercel migration as part of SunVeda’s Vercel cleanup. The website continues to use GitHub Pages behind Cloudflare.

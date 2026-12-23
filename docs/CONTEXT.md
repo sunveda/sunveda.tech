@@ -18,32 +18,21 @@ Canonical strategy: [`house/DOCS_STRATEGY.md`](https://github.com/sunveda/data/b
 | Stack locks | Zero-build static core site (`index.html`/`i18n.js`, no framework/bundler) · GitHub Pages (`main`) is the deployment mechanism · Cloudflare fronts DNS/CDN with two independent Workers (analytics, feedback), two independent D1 databases, and a private APAC R2 bucket for feedback video — never mix feedback PII/video with analytics or public Pages files |
 | Open PRs that matter | At the 2026-10-14 check: #67 Vercel documentation, #68 rendering, #69 Discord, and #70 technical copy remain drafts; [#71](https://github.com/sunveda/sunveda.tech/pull/71) tracks the separate Taxable announcement. Check the live PR list for current status. |
 | Production branch | `main` |
-| Blockers | Feedback video retention period undecided; no real phone-recorded MP4/MOV compatibility sample run yet; Vercel hosting migration needs manual dashboard steps no agent has account access for — see below (all tracked in `SPEC.md` acceptance criteria) |
+| Blockers | Feedback video retention period undecided; no real phone-recorded MP4/MOV compatibility sample run yet |
 | Smoke path | `python3 -m http.server 8000` → open `http://localhost:8000/`; `npm test` for the full suite (`npm run test:layout` for just layout QA, `npm run test:feedback` for the feedback backend) |
 | Hard constraints | Sole-proprietor legal/compliance wording on the public site; feedback guest PII and videos must never reach analytics, public Pages files, or GitHub context; every merged PR must update the `.footer__version` link (see `AGENTS.md`) |
 | Pointers | [SPEC](SPEC.md) · [architecture](architecture.md) · [docs strategy](https://github.com/sunveda/data/blob/main/house/DOCS_STRATEGY.md) |
 
 ---
 
-## Vercel hosting migration — manual steps
+## Hosting
 
-No AI agent has Vercel or Cloudflare dashboard access, so this cutover cannot
-be automated. `vercel.json` and `.gitignore` are already prepped in the repo
-(no build/install command needed — this is a zero-build static site). What's
-left, for whoever has account access:
-
-1. In Vercel: **New Project → Import Git Repository** → `sunveda/sunveda.tech`. Framework preset **Other**. `vercel.json` already disables the install/build commands, so this should deploy as a static site with no extra config.
-2. Add `sunveda.tech` (and `www.sunveda.tech` if used) as a domain on the new Vercel project. Vercel will show the DNS target to use (typically a CNAME to `cname.vercel-dns.com`).
-3. In Cloudflare DNS (the `sunveda.tech` zone): update the record currently pointing at GitHub Pages to point at Vercel instead. **Keep it proxied (orange cloud)** — the `sunveda-analytics-api` Worker (`/api/analytics*`, `/analyse*`) and the feedback Worker (`/api/feedback/*`) run at the Cloudflare edge and are origin-agnostic, so they keep working unchanged as long as Cloudflare stays in front. Switching to Vercel's own nameservers, or setting the record DNS-only, would break both Workers.
-4. Verify on the live domain: homepage + all 12 locales, `/a/`, `/app/`, `/app/aedoko/`, `/feedback/`, `/privacy.html`, `/terms.html`, `/rsvp/`, and both Worker API paths.
-5. Only after Vercel is confirmed serving production traffic: disable GitHub Pages in repo **Settings → Pages** (source: None) and remove the now-vestigial root `CNAME` file in a follow-up PR. That PR is also when `docs/architecture.md` gets its next revision entry (A10; A9 is now Daiboju) — don't document the migration as done before this step, since GitHub Pages is still the live host until then.
-
----
+GitHub Pages publishes the root of `main`. Keep `CNAME` set to `sunveda.tech` and keep the Cloudflare proxy enabled for the analytics and feedback Workers. Check the Pages deployment and the live Cloudflare response when investigating a publishing problem.
 
 ## Quick catch-up
 
 - **Current state:** The static site, analytics dashboard, AEDoko, and private event feedback are running on the architecture described in [architecture.md](architecture.md). The birthday RSVP route is a post-event thank-you page. [PR #64](https://github.com/sunveda/sunveda.tech/pull/64) hid the homepage “Tools of the trade” section and removed its navigation links while retaining its source and translations for a possible return. The PR layout check and the `main` GitHub Pages deployment passed.
-- **Priorities:** Decide how long accepted feedback and videos should be retained; verify a phone-recorded MP4/MOV upload and playback; then reconcile the runbook and [SPEC](SPEC.md) with those findings. No decision or sample result has been recorded yet. Separately, a Vercel Pro plan is now available and the site is meant to migrate off GitHub Pages — repo-side prep (`vercel.json`) is done, but the actual project/domain/DNS cutover needs a human with dashboard access (see "Vercel hosting migration" above).
+- **Priorities:** Decide how long accepted feedback and videos should be retained; verify a phone-recorded MP4/MOV upload and playback; then reconcile the runbook and [SPEC](SPEC.md) with those findings. No decision or sample result has been recorded yet.
 - **Restart:** Read this file, [SPEC](SPEC.md), and [AGENTS.md](../AGENTS.md); compare `main` with any open PRs and check the relevant deployment before claiming a change is live. Use the proposed ownership below only when implementation is authorized.
 
 ## Proposed agent split
@@ -61,6 +50,8 @@ The coordinator should settle any retention decision before implementation. Run 
 ---
 
 ## Status log
+
+- **2026-12-23** — Codex — Retired the Vercel cutover instructions. Verified that Pages serves the root of `main` and the public site responds through Cloudflare.
 
 Append one dated entry per session that changes state — this is how the next
 agent, or your own next session, picks up the working context without
