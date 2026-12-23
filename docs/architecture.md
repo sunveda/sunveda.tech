@@ -10,7 +10,7 @@ A9 adds Daiboju's static pages at `/app/daiboju/`, which call a separately
 deployed Google Cloud Run service. Daiboju is listed as live and sign-up is open, covered
 by `privacy.html`; the service still simulates delivery (test mode). A8 (private event feedback) remains deployed and
 verified; how long accepted feedback is retained is still open (tracked in
-[`SPEC.md`](SPEC.md)). The planned Vercel hosting migration will be **A10**.
+[`SPEC.md`](SPEC.md)).
 
 > **MANDATORY — keep this file synchronized with architecture changes.**
 > The diagrams, deployment map, and architecture history must be updated in
@@ -333,6 +333,7 @@ flowchart LR
 
 | Date           | Change                                                                                                     | Revision impact                                                                                                                                                  |
 | -------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **2026-12-23** | Removed Vercel preview configuration and retired the proposed hosting migration. | A9 continues to use GitHub Pages behind Cloudflare for the public site. |
 | **2026-11-23** | Published the trilingual wedding RSVP at `/tipu-wedding/`, backed by the wedding Apps Script and private Sheet. | Uses the existing static application and external API pattern. The birthday route keeps its archived thank-you page. |
 | **2026-09-01** | Added the static `/app/` catalogue route and linked it from the main site.                                 | No revision increment: this extends the existing GitHub Pages application-hosting pattern without changing a platform, runtime, data flow, or security boundary. |
 | **2026-09-01** | Added Playwright multilingual layout regression checks for pull requests, `main`, and weekly verification. | No revision increment: this is repository QA only and does not change the public runtime, hosting boundary, or visitor data flow.                                |
