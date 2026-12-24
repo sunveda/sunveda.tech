@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const VIEWPORTS = [
+  { name: "compact-phone", width: 320, height: 740, routes: ["/app/daiboju/", "/app/daiboju/?drill=1&daiboju-mock=1"] },
   { name: "small-phone", width: 360, height: 800 },
   { name: "phone", width: 390, height: 844 },
   { name: "tablet", width: 768, height: 1024 },
@@ -282,6 +283,17 @@ async function checkAppsNavigation(page, scenario) {
   return problems;
 }
 
+async function checkHazardTiles(page, scenario) {
+  if (scenario.viewport !== "compact-phone") return [];
+  return page.locator(".hazards").evaluate(grid => {
+    const bounds = grid.getBoundingClientRect();
+    const tiles = Array.from(grid.querySelectorAll(".tile"), tile => tile.getBoundingClientRect());
+    const rows = new Set(tiles.map(tile => Math.round(tile.top)));
+    const fits = tiles.every(tile => tile.left >= bounds.left - 1 && tile.right <= bounds.right + 1);
+    return tiles.length === 4 && rows.size === 2 && fits ? [] : ["Expected four hazard tiles within two rows"];
+  });
+}
+
 async function testScenario(page, origin, scenario) {
   const query = scenario.route === "/app/aedoko/"
     ? `?lang=${encodeURIComponent(scenario.language)}&layout-test=1`
@@ -296,6 +308,7 @@ async function testScenario(page, origin, scenario) {
   await waitForStableText(page);
   return [
     ...(await auditLayout(page, scenario)),
+    ...(await checkHazardTiles(page, scenario)),
     ...(await checkMobileMenu(page, scenario)),
     ...(await checkAppsNavigation(page, scenario)),
   ];
@@ -311,7 +324,7 @@ async function runViewport(browser, origin, viewport) {
   await page.route(/googletagmanager|goatcounter|unpkg\.com/, route => route.abort());
   await page.route(/\/api\/(config|guidance|drill|subscribe)(\?|$)/, daibojuMock);
 
-  const scenarios = [
+  const scenarios = viewport.routes?.map(route => ({ route, language: "en", viewport: viewport.name })) ?? [
     ...SHARED_LANGUAGES.flatMap(language => [
       { route: "/", language, viewport: viewport.name },
       { route: "/app/", language, viewport: viewport.name },
