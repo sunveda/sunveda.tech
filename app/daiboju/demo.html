@@ -12,6 +12,19 @@
 <style>
   main { max-width: 72rem; }
   .scen { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .scen[hidden] { display: none; }
+  .bulletin-choice { grid-column: 1 / -1; }
+  .bulletin-choice select { margin-bottom: 8px; }
+  #volcano-archive .bulletin-choice { min-width: 0; margin-bottom: 16px; }
+  #volcano-report, #forecast-source, #wind-baseline, #bulletin-detail { overflow-wrap: anywhere; }
+  #volcano-report table { table-layout: fixed; }
+  .lanes[hidden] { display: none; }
+  #follow-choices { display: grid; gap: 8px; margin-bottom: 8px; min-width: 0; }
+  #follow-choices select { margin-bottom: 0; min-width: 0; }
+  #follow-position { margin: 0; }
+  #follow-navigation, #volcano-navigation:not([hidden]), #volcano-jumps, .wind-navigation { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; }
+  .wind-navigation { margin-bottom: 8px; }
+  .wind-navigation .wind-compare { grid-column: 1 / -1; }
   .scen .btn { margin: 0; text-align: left; justify-content: flex-start; }
   .lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 760px) { .lanes { grid-template-columns: 1fr; } }
@@ -20,6 +33,9 @@
   .msg .meta b { color: var(--ink); }
   .pill { border-radius: 999px; padding: 1px 8px; background: var(--paper); border: 1px solid var(--line); }
   .pill.argon { background: var(--safe-soft); border-color: transparent; }
+  .forecast table { border-collapse: collapse; width: 100%; }
+  .forecast th, .forecast td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: left; }
+  .forecast details { margin-top: 1rem; }
   .lane h2 { margin-bottom: 2px; }
   .lane-sub { margin-bottom: 12px; }
 </style>
@@ -34,12 +50,141 @@
       <a class="btn ghost" href="./?drill=1" target="_blank" style="margin:0">Sign up a demo phone →</a>
     </div>
     <p class="small muted" style="margin:10px 0 16px">Drills run through the real pipeline but only reach people who signed up with "drill" ticked, and every message is labelled DRILL.</p>
+    <div id="volcano-archive" class="scen" hidden>
+      <div class="bulletin-choice">
+        <h2>Volcanic reports · Local archive</h2>
+        <p id="volcano-summary" class="small muted"></p>
+        <div id="volcano-selection" hidden>
+          <div id="volcano-index" hidden>
+            <label for="volcano-town">Find a municipality across saved reports</label>
+            <select id="volcano-town" aria-describedby="volcano-span"></select>
+            <p id="volcano-span" class="small muted" role="status"></p>
+            <div id="volcano-matches" hidden>
+              <label for="volcano-match">Matching reports for this municipality (JST)</label>
+              <select id="volcano-match"></select>
+              <button id="volcano-go" type="button" class="btn ghost" disabled>Go to selected match</button>
+            </div>
+            <div id="volcano-jumps">
+              <button id="volcano-jump" type="button" class="btn ghost" disabled>Go to first matching report</button>
+              <button id="volcano-last" type="button" class="btn ghost" disabled hidden>Go to last matching report</button>
+            </div>
+          </div>
+          <label for="volcano-issue">Saved report (JST)</label>
+          <select id="volcano-issue" aria-describedby="volcano-coverage"></select>
+          <p id="volcano-coverage" class="small muted" hidden></p>
+          <div id="volcano-area-field">
+            <label for="volcano-area">Municipality in this report</label>
+            <select id="volcano-area" aria-describedby="volcano-missing"></select>
+            <p id="volcano-missing" role="status" class="small muted" hidden></p>
+          </div>
+          <p id="volcano-position" role="status" class="small muted"></p>
+          <div id="volcano-navigation" hidden>
+            <button id="volcano-previous" type="button" class="btn ghost">Previous report for this town</button>
+            <button id="volcano-next" type="button" class="btn ghost">Next report for this town</button>
+          </div>
+          <div id="volcano-compare-field" hidden>
+            <label for="volcano-compare-from">Earlier report for this town (JST)</label>
+            <select id="volcano-compare-from" disabled></select>
+          </div>
+          <button id="volcano-compare" type="button" class="btn ghost" hidden disabled>Compare with previous report for this town</button>
+          <button id="volcano-restore" type="button" class="btn ghost" hidden>Restore comparison</button>
+          <button id="volcano-open" type="button" class="btn">Inspect saved report</button>
+        </div>
+      </div>
+    </div>
+    <div id="follow-archive" class="scen" hidden>
+      <div class="bulletin-choice">
+        <h2 id="follow-heading">Municipal archive</h2>
+        <p id="follow-status" class="small muted" role="status"></p>
+        <div id="follow-choices" hidden>
+          <label for="follow-bulletin">Saved municipal bulletin</label>
+          <select id="follow-bulletin" aria-describedby="follow-position"></select>
+          <p id="follow-position" class="small muted" role="status"></p>
+          <div id="follow-navigation" hidden>
+            <button id="follow-previous" type="button" class="btn ghost" hidden>Previous bulletin</button>
+            <button id="follow-next" type="button" class="btn ghost" hidden>Next bulletin</button>
+            <button id="follow-previous-change" type="button" class="btn ghost" hidden>Previous level change or cancellation</button>
+            <button id="follow-change" type="button" class="btn ghost" hidden>Next level change or cancellation</button>
+            <button id="follow-latest" type="button" class="btn ghost" hidden>Select latest saved bulletin</button>
+          </div>
+          <button id="follow-replay" class="btn">Replay selected bulletin</button>
+        </div>
+        <button id="follow-forget" type="button" class="btn ghost" hidden>Forget previous selection</button>
+        <button id="follow-refresh" class="btn ghost">Refresh saved bulletins</button>
+      </div>
+    </div>
     <div class="scen" id="scen"></div>
   </section>
 
   <p id="status" class="muted" role="status" aria-live="polite"></p>
 
-  <div class="lanes">
+  <p id="bulletin-detail" hidden></p>
+  <p id="forecast-origin" hidden><a id="forecast-link" target="_blank" rel="noopener noreferrer">Open selected JMA bulletin (XML)</a></p>
+
+  <section id="volcano-report" class="card forecast" hidden>
+    <h2 id="volcano-place"></h2>
+    <p id="volcano-time"></p>
+    <table id="volcano-table">
+      <caption>Recorded changes in the selected bulletin</caption>
+      <thead><tr><th scope="col">Group</th><th scope="col">Previous</th><th scope="col">Reported</th><th scope="col">Change</th></tr></thead>
+      <tbody id="volcano-changes"></tbody>
+    </table>
+    <div id="volcano-comparison" hidden>
+      <h3>Two saved reports for this municipality</h3>
+      <p id="volcano-baseline" class="small muted"></p>
+      <details id="volcano-between" hidden>
+        <summary>Browse intervening saved records</summary>
+        <label for="volcano-between-filter">Intervening records to show</label>
+        <select id="volcano-between-filter"></select>
+        <label for="volcano-between-choice">Report between the two selections (JST)</label>
+        <select id="volcano-between-choice" aria-describedby="volcano-between-detail"></select>
+        <p id="volcano-between-detail" class="small muted" role="status"></p>
+        <button id="volcano-between-earlier" type="button" class="btn ghost" hidden>Use as earlier report</button>
+        <button id="volcano-between-later" type="button" class="btn ghost" hidden>Use as later report</button>
+        <button id="volcano-between-go" type="button" class="btn ghost">Go to this saved report</button>
+      </details>
+      <p id="earlier-volcano-origin" hidden><a id="earlier-volcano-link" target="_blank" rel="noopener noreferrer">Open earlier JMA source (XML)</a></p>
+      <table>
+        <caption>Recorded descriptions and codes in archive order</caption>
+        <thead><tr><th scope="col">Group</th><th scope="col">Earlier</th><th scope="col">Selected</th></tr></thead>
+        <tbody id="volcano-pairs"></tbody>
+      </table>
+      <h4>Previous codes in the selected report</h4>
+      <p class="small">Compare each earlier reported code with the previous code recorded in the selected report. A difference alone cannot explain when or why a record changed.</p>
+      <ul id="volcano-codes"></ul>
+      <p class="small">Saved history may have gaps. A missing group gives no information about a change in warning status.</p>
+    </div>
+    <p id="volcano-source" class="small muted"></p>
+    <p id="volcano-origin" hidden><a id="volcano-link" target="_blank" rel="noopener noreferrer">Open archived JMA source (XML)</a></p>
+  </section>
+
+  <section class="card forecast" id="forecast" hidden>
+    <h2>Typhoon wind forecast</h2>
+    <p id="forecast-summary"></p>
+    <p id="forecast-source" class="small muted"></p>
+    <div id="wind-comparison" hidden>
+      <h3>Changes from the preceding saved bulletin</h3>
+      <p id="wind-baseline" class="small muted"></p>
+      <p id="wind-origin" hidden><a id="wind-link" target="_blank" rel="noopener noreferrer">Open earlier JMA bulletin (XML)</a></p>
+      <p id="wind-counts"></p>
+      <table id="wind-changes"><caption>Changed three-hour periods (JST)</caption>
+        <thead><tr><th scope="col">Period</th><th scope="col">Earlier</th><th scope="col">Selected</th></tr></thead>
+        <tbody id="wind-differences"></tbody>
+      </table>
+    </div>
+    <table><caption>Chance of entering the storm zone from the forecast start</caption>
+      <thead><tr><th scope="col">Within</th><th scope="col">Probability</th></tr></thead>
+      <tbody id="forecast-cumulative"></tbody></table>
+    <details id="forecast-periods"><summary>Three-hour forecast periods (JST)</summary>
+      <label for="forecast-day">Period start date (JST)</label>
+      <select id="forecast-day" aria-controls="forecast-intervals"></select>
+      <p id="forecast-visible" class="small muted" role="status"></p>
+      <table><thead><tr><th scope="col">Period</th><th scope="col">Probability within period</th></tr></thead>
+        <tbody id="forecast-intervals"></tbody></table>
+    </details>
+  </section>
+
+  <div class="lanes" id="alert-lanes">
     <section class="card lane"><h2>① First alert</h2><p class="small muted lane-sub">Fixed text, within seconds, no AI</p><div id="s1"></div></section>
     <section class="card lane"><h2>② Next steps</h2><p class="small muted lane-sub">Rules decide, Argon explains</p><div id="s2"></div></section>
   </div>
@@ -48,30 +193,1032 @@
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const API = window.DAIBOJU_API || '';
+const jstClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', year: 'numeric',
+  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const jstDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', dateStyle: 'medium' });
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 const safeLink = (u) => { try { const x = new URL(u, location.href); return ['https:', 'http:'].includes(x.protocol) ? x.href : '#'; } catch { return '#'; } };
-const { scenarios } = await fetch(API + '/api/drill', { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).catch((err) => {
+const { scenarios, bulletins = {}, municipalTimelines = {}, forecastAreas = {}, windHistory, volcanoHistory, municipalFollow } = await fetch(API + '/api/drill', { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).catch((err) => {
   $('status').textContent = `The Daiboju API is not reachable (${err.message}). Drills need a deployed API.`;
   return { scenarios: {} };
 });
-for (const [key, label] of Object.entries(scenarios)) {
-  const b = Object.assign(document.createElement('button'), { className: 'btn' + (key === 'p2p-latest' ? ' ghost' : ' signal'), type: 'button', textContent: label });
-  b.onclick = () => run(key, b);
-  $('scen').append(b);
+function sameIssue(expected, actual) {
+  return !!expected && !!actual && actual.id === expected.id && actual.issuedAt === expected.issuedAt &&
+    actual.status === expected.status && actual.level === expected.level &&
+    actual.previousLevel === expected.previousLevel;
+}
+// Local municipal drills have no subscriber audience. Accept a metadata-only
+// response or one complete pair of stages for the same drill before rendering.
+function completeMunicipalReplay({ ms, deliveries, events, previews, bulletin }) {
+  if (!Number.isSafeInteger(ms) || ms < 0 || !Array.isArray(deliveries) || deliveries.length ||
+      !Array.isArray(events) || !Array.isArray(previews)) return false;
+  const text = value => typeof value === 'string' && value.trim();
+  if (!text(bulletin.municipality?.name)) return false;
+  if (!events.length) return !previews.length;
+  const hazard = municipalFollow.hazard;
+  if (bulletin.status !== '発表' || events.length !== 2 ||
+      typeof events[0]?.id !== 'string' || !events[0].id.startsWith(`jma-${hazard}-${bulletin.id}-drill-`) ||
+      !events.every((event, i) => event?.drill === true && event.id === events[0].id &&
+        event.hazard === hazard && event.areas === 1 && event.stage === i + 1)) return false;
+  const expected = new Set(['1-en', '1-ja', '2-en', '2-ja']);
+  // One municipality, one rule decision. The two languages can use different
+  // providers, but each must describe its own guidance and the same destination.
+  const prefecture = previews[0]?.pref;
+  if (!text(prefecture)) return false;
+  let action, destination;
+  for (const preview of previews) {
+    if (preview?.pref !== prefecture) return false;
+    if (typeof preview?.lang !== 'string' || !expected.delete(`${preview.stage}-${preview.lang}`)) return false;
+    if (preview.stage === 1 && text(preview.text)) continue;
+    if (preview.stage !== 2 || !text(preview.guidance?.title) || !text(preview.guidance?.sms) ||
+        !text(preview.action) || !text(preview.link)) return false;
+    action ??= preview.action;
+    if (preview.action !== action || preview.guidance.action !== action ||
+        !text(preview.by) || preview.by !== preview.guidance.by ||
+        preview.ms !== preview.guidance.ms ||
+        ((preview.by !== 'template' || preview.ms !== undefined) &&
+          (!Number.isSafeInteger(preview.ms) || preview.ms < 0))) return false;
+    const link = new URL(preview.link, location.href);
+    if (!['https:', 'http:'].includes(link.protocol) || link.username || link.password ||
+        !link.pathname.endsWith('/go')) return false;
+    destination ??= link.origin + link.pathname;
+    if (link.origin + link.pathname !== destination) return false;
+    const fields = { e: events[0].id, l: preview.lang, h: hazard, p: municipalFollow.areaCode.slice(0, 2) };
+    for (const [key, value] of Object.entries(fields)) {
+      const values = link.searchParams.getAll(key);
+      if (values.length !== 1 || values[0] !== value) return false;
+    }
+  }
+  return expected.size === 0;
+}
+let activeFollowedReplay = null;
+// The filtered menu can skip reports, so its option positions are not archive positions.
+let intervalIndices = [];
+let followExpired = false;
+function expireFollow() {
+  followExpired = true;
+  if (activeFollowedReplay) {
+    clearResults();
+    $('status').textContent = '';
+  }
+  $('follow-bulletin').replaceChildren();
+  $('follow-position').textContent = '';
+  $('follow-choices').hidden = true;
+  $('follow-refresh').hidden = true;
+  $('follow-forget').hidden = true;
+  $('follow-status').textContent = 'Municipal archive changed. Reload the drill console before selecting another bulletin.';
+}
+const volcanoScenario = 'jma-local-volcano-history';
+let syncVolcanoControls;
+if (volcanoHistory) {
+  const { archiveId, volcanoCode, start, end, reports, pendingDownloads, retryPending, oldestRetryAttemptJst } = volcanoHistory;
+  $('volcano-archive').hidden = false;
+  $('volcano-summary').textContent = [
+    'Volcano ' + volcanoCode, (start === end ? start : start + ' to ' + end) + ' JST',
+    reports.length + ' saved report(s)', pendingDownloads + ' pending across all volcanoes',
+    retryPending + ' awaiting retry', retryPending > 0 &&
+      (oldestRetryAttemptJst ? 'Oldest attempt ' + oldestRetryAttemptJst : 'Attempt time unavailable'),
+    'Inspection only. No alerts are sent.',
+  ].filter(Boolean).join(' · ');
+  if (reports.length) {
+    const issue = $('volcano-issue'), area = $('volcano-area');
+    const reset = () => { clearResults(); $('status').textContent = ''; };
+    const reportLabels = reports.map((report, index) =>
+      `${index + 1}. ${formatJst(report.issuedAt)} · ${report.infoType} · ${report.source.split('/').pop()}`);
+    for (const [index, report] of reports.entries()) {
+      issue.add(new Option(reportLabels[index], report.source));
+    }
+    let selectedTown;
+    const missing = $('volcano-missing');
+    const previous = $('volcano-previous'), next = $('volcano-next');
+    const compare = $('volcano-compare'), compareFrom = $('volcano-compare-from');
+    const restore = $('volcano-restore');
+    let earlierMatches = [], originalPair;
+    function intervalOrigin() {
+      // Keep the outer pair through successive changes inside the interval.
+      return originalPair ?? { start: comparisonIndex(), end: issue.selectedIndex, town: selectedTown };
+    }
+    function comparisonIndex() {
+      const index = earlierMatches[compareFrom.selectedIndex];
+      if (index !== undefined && compareFrom.value === String(index)) return index;
+    }
+    function syncComparison() {
+      restore.hidden = !originalPair;
+      restore.textContent = originalPair
+        ? 'Restore reports ' + (originalPair.start + 1) + ' and ' + (originalPair.end + 1) + ' for ' + originalPair.town.code
+        : 'Restore comparison';
+      const index = comparisonIndex();
+      $('volcano-compare-field').hidden = compareFrom.disabled = earlierMatches.length < 2;
+      compare.hidden = !earlierMatches.length;
+      compare.disabled = index === undefined;
+      compare.textContent = index === undefined || index === earlierMatches[0]
+        ? 'Compare with previous report for this town'
+        : 'Compare with report ' + (index + 1) + ' for this town';
+    }
+    compareFrom.onchange = () => {
+      originalPair = undefined;
+      reset();
+      syncComparison();
+    };
+    const byTown = new Map();
+    function groupLabel(area) {
+      if (area.hasWarning && area.hasResponse) return 'Both groups';
+      if (area.hasWarning) return 'Warning group only';
+      if (area.hasResponse) return 'Response group only';
+      return 'Groups unavailable';
+    }
+    for (const [i, report] of reports.entries()) {
+      for (const entry of report.areas) {
+        if (!byTown.has(entry.code)) byTown.set(entry.code, { first: entry, indices: [], groups: new Map() });
+        const match = byTown.get(entry.code);
+        match.indices.push(i);
+        match.groups.set(i, groupLabel(entry));
+      }
+    }
+    const town = $('volcano-town'), jump = $('volcano-jump'), last = $('volcano-last');
+    if (reports.length > 1 && byTown.size) {
+      $('volcano-index').hidden = false;
+      town.add(new Option('Choose a municipality', ''));
+      for (const code of [...byTown.keys()].sort()) {
+        const { first, indices: matches } = byTown.get(code);
+        town.add(new Option(`${first.name} (${code}) · ${matches.length} report(s)`, code));
+      }
+    }
+    // Keep the original report order and values. A missing code has no alert meaning.
+    let labelledCode = null;
+    function labelCoverage(code) {
+      if (labelledCode === code) return;
+      labelledCode = code;
+      const listed = byTown.get(code)?.groups ?? new Map();
+      let sources = 0;
+      for (const [index, report] of reports.entries()) {
+        if (!report.areas.length) sources++;
+        const label = !report.areas.length ? 'Source record only'
+          : !code ? 'Municipal entries' : listed.has(index)
+            ? 'Lists ' + code + ' · ' + listed.get(index) : 'No entry for ' + code;
+        issue.children[index].text = label + ' · ' + reportLabels[index];
+      }
+      const coverage = $('volcano-coverage');
+      const others = reports.length - sources - listed.size;
+      coverage.hidden = reports.length < 2;
+      coverage.textContent = (code
+        ? 'Lists ' + code + ': ' + listed.size + ' · Other municipalities only: ' + others
+        : 'Reports with municipalities: ' + others)
+        + ' · Source records only: ' + sources + '.'
+        + (code && sources + others > 0 ? ' A missing entry does not indicate a change in warning status.' : '');
+    }
+    const matchList = $('volcano-match'), go = $('volcano-go');
+    let indexedTown;
+    function syncMatches(entry) {
+      // Keep a pending choice when an inspection finishes. Rebuild on town changes only.
+      if (indexedTown !== entry) {
+        indexedTown = entry;
+        matchList.replaceChildren(new Option('Choose a matching report', ''));
+        if (entry && entry.indices.length > 1) {
+          for (const i of entry.indices) {
+            matchList.add(new Option(reportLabels[i] + ' · ' + entry.groups.get(i), String(i)));
+          }
+        }
+      }
+      $('volcano-matches').hidden = matchList.disabled = !entry || entry.indices.length < 2;
+      go.disabled = matchList.disabled || !matchList.value;
+    }
+    matchList.onchange = () => syncMatches(byTown.get(town.value));
+    let before, after;
+    syncVolcanoControls = () => {
+      const entry = byTown.get(town.value);
+      const indices = entry?.indices ?? [];
+      syncMatches(entry);
+      jump.disabled = indices.length === 0;
+      last.hidden = last.disabled = indices.length < 2;
+      const stamp = i => formatJst(reports[i].issuedAt) + ' JST';
+      $('volcano-span').textContent = indices.length > 1
+        ? 'First saved match ' + stamp(indices[0]) + ' · Last saved match ' + stamp(indices.at(-1)) + ' · History may have gaps.'
+        : indices.length ? 'One saved match · ' + stamp(indices[0]) : '';
+      if (entry) {
+        const counts = new Map([['Warning group only', 0], ['Response group only', 0], ['Both groups', 0]]);
+        for (const label of entry.groups.values()) counts.set(label, (counts.get(label) ?? 0) + 1);
+        $('volcano-span').textContent += ' · ' + [...counts].map(([label, n]) => label + ': ' + n).join(' · ');
+      }
+      $('volcano-open').disabled = !!reports[issue.selectedIndex].areas.length && !area.value;
+      syncComparison();
+      previous.disabled = before === undefined;
+      next.disabled = after === undefined;
+    };
+    function move(index, origin) {
+      if (index === undefined) return;
+      issue.selectedIndex = index;
+      selectReport(origin);
+      issue.focus();
+    }
+    town.onchange = syncVolcanoControls;
+    function jumpToMatch(position) {
+      const entry = byTown.get(town.value);
+      if (!entry || (position === -1 && entry.indices.length < 2)) return;
+      selectedTown = entry.first;
+      move(entry.indices.at(position));
+    }
+    go.onclick = () => {
+      const entry = byTown.get(town.value);
+      if (!matchList.value || !entry || entry !== indexedTown || entry.indices.length < 2) return;
+      const position = entry.indices.indexOf(Number(matchList.value));
+      if (position >= 0) jumpToMatch(position);
+    };
+    jump.onclick = () => jumpToMatch(0);
+    last.onclick = () => jumpToMatch(-1);
+    previous.onclick = () => move(before);
+    next.onclick = () => move(after);
+    function selectReport(origin) {
+      originalPair = origin;
+      reset();
+      town.selectedIndex = 0;
+      const { areas } = reports[issue.selectedIndex];
+      const index = selectedTown ? areas.findIndex(row => row.code === selectedTown.code) : 0;
+      const unavailable = areas.length > 0 && index < 0;
+      const options = areas.map(row => new Option(`${row.name} (${row.code}) · ${groupLabel(row)}`, row.code));
+      if (unavailable) options.unshift(new Option('Choose a municipality', ''));
+      area.replaceChildren(...options);
+      if (areas.length && !unavailable) {
+        area.selectedIndex = index;
+        selectedTown = areas[index];
+      }
+      missing.hidden = !unavailable;
+      missing.textContent = unavailable
+        ? `${selectedTown.name} (${selectedTown.code}) is not listed in this report. Choose another municipality or report.`
+        : '';
+      $('volcano-area-field').hidden = !areas.length;
+      const matches = byTown.get(selectedTown?.code)?.indices ?? [];
+      labelCoverage(selectedTown?.code);
+      before = matches.findLast(i => i < issue.selectedIndex);
+      after = matches.find(i => i > issue.selectedIndex);
+      const position = matches.indexOf(issue.selectedIndex);
+      earlierMatches = position > 0 ? matches.slice(0, position).reverse() : [];
+      compareFrom.replaceChildren(...earlierMatches.map(i =>
+        new Option(reportLabels[i] + ' · ' + byTown.get(area.value).groups.get(i), String(i))));
+      $('volcano-navigation').hidden = before === undefined && after === undefined;
+      $('volcano-position').textContent = selectedTown
+        ? `${selectedTown.name} (${selectedTown.code}) · ` + (position < 0
+          ? `This record has no entry for this town. ${matches.length} saved report(s) list it.`
+          : `Report ${position + 1} of ${matches.length} for this town. Saved history may have gaps.`)
+        : '';
+      syncVolcanoControls();
+    }
+    const betweenChoice = $('volcano-between-choice');
+    const useEarlier = $('volcano-between-earlier'), useLater = $('volcano-between-later');
+    function interveningIndex() {
+      const start = comparisonIndex();
+      const offset = betweenChoice.selectedIndex;
+      if ($('volcano-between').hidden || start === undefined || offset < 0) return;
+      const index = intervalIndices[offset];
+      if (index > start && index < issue.selectedIndex && betweenChoice.value === reports[index].source) return index;
+    }
+    betweenChoice.onchange = () => {
+      // The full label remains readable even when a native select truncates it.
+      const index = interveningIndex();
+      const empty = !intervalIndices.length;
+      $('volcano-between-detail').textContent = empty ? 'No intervening records match this filter.'
+        : betweenChoice.children[betweenChoice.selectedIndex]?.text ?? '';
+      betweenChoice.disabled = empty;
+      $('volcano-between-go').disabled = index === undefined;
+      useEarlier.hidden = useLater.hidden = !earlierMatches.includes(index);
+    };
+    useEarlier.onclick = () => {
+      const position = earlierMatches.indexOf(interveningIndex());
+      if (position < 0) return;
+      originalPair = intervalOrigin();
+      compareFrom.selectedIndex = position;
+      reset();
+      syncComparison();
+      compareFrom.focus();
+    };
+    useLater.onclick = () => {
+      const start = comparisonIndex(), end = interveningIndex();
+      if (start === undefined || !earlierMatches.includes(end)) return;
+      // Selecting a report rebuilds the menu and defaults to the closest match.
+      // Keep the original start even if there are nearer reports for this town.
+      selectPair(start, end, intervalOrigin());
+    };
+    function selectPair(start, end, origin) {
+      issue.selectedIndex = end;
+      selectReport(origin);
+      compareFrom.selectedIndex = earlierMatches.indexOf(start);
+      syncComparison();
+      issue.focus();
+    }
+    restore.onclick = () => {
+      if (!originalPair) return;
+      const { start, end, town } = originalPair;
+      selectedTown = town;
+      selectPair(start, end);
+    };
+    $('volcano-between-go').onclick = () => {
+      const index = interveningIndex();
+      if (index !== undefined) move(index, intervalOrigin());
+    };
+    issue.onchange = () => selectReport();
+    area.onchange = () => {
+      const town = reports[issue.selectedIndex].areas.find(row => row.code === area.value);
+      if (town) selectedTown = town;
+      selectReport();
+    };
+    selectReport();
+    $('volcano-selection').hidden = false;
+    compare.onclick = () => {
+      const index = comparisonIndex();
+      if (index === undefined || !area.value) return;
+      return run(volcanoScenario, compare, {
+        archiveId, bulletinId: issue.value, areaCode: area.value,
+      }, null, reports[index]);
+    };
+    $('volcano-open').onclick = () => {
+      const report = reports[issue.selectedIndex];
+      if (report.areas.length && !area.value) return;
+      return run(volcanoScenario, $('volcano-open'), {
+        archiveId, bulletinId: issue.value, ...(area.value && { areaCode: area.value }),
+      });
+    };
+  }
 }
 
-async function run(scenario, button) {
-  document.querySelectorAll('.scen .btn').forEach((b) => (b.disabled = true));
-  $('s1').innerHTML = $('s2').innerHTML = '';
+if (municipalFollow) {
+  const select = $('follow-bulletin');
+  const summary = $('follow-status');
+  const previousButton = $('follow-previous');
+  const nextButton = $('follow-next');
+  const latest = $('follow-latest');
+  const previousChangeButton = $('follow-previous-change');
+  const changeButton = $('follow-change');
+  // Use the levels recorded together in one report. Adjacent saved reports can have gaps.
+  function changedLevel(row) {
+    return Number.isInteger(row.previousLevel) && Number.isInteger(row.level) && row.previousLevel !== row.level;
+  }
+  function changeIndex(step) {
+    // Option zero is the placeholder. Skip the selected report in either direction.
+    const current = select.selectedIndex;
+    if (current < 1) return -1;
+    for (let i = current + step; i >= 1 && i <= displayed.length; i += step) {
+      const row = displayed[i - 1];
+      if (row.status === '解除' || changedLevel(row)) return i;
+    }
+    return -1;
+  }
+  const position = $('follow-position');
+  // The local archive returns unique issue times in chronological order.
+  function updatePosition() {
+    const count = select.options.length - 1;
+    const current = select.selectedIndex;
+    const newer = count - current;
+    previousButton.hidden = current <= 1;
+    nextButton.hidden = current < 1 || newer < 1;
+    previousChangeButton.hidden = changeIndex(-1) < 1;
+    changeButton.hidden = changeIndex(1) < 1;
+    latest.hidden = count < 1 || (current > 0 && newer <= 1);
+    $('follow-navigation').hidden = previousButton.hidden && nextButton.hidden && latest.hidden;
+    if (count < 1) position.textContent = '';
+    else if (current < 1) position.textContent = 'Latest saved: ' + select.options[count].text;
+    else position.textContent = 'Selected ' + current + ' of ' + count + ' · ' +
+      (newer === 0 ? 'Latest saved bulletin' : newer + ' newer saved bulletin' + (newer === 1 ? '' : 's'));
+  }
+  let loading = false;
+  let displayed = [];
+  // Retain only the selected row across read failures. Never retain a replay result.
+  let interrupted;
+  let revision = 0;
+  const forget = $('follow-forget');
+  forget.onclick = () => {
+    if (!interrupted || followExpired) return;
+    interrupted = undefined;
+    forget.hidden = true;
+    summary.textContent = 'Previous selection forgotten. Refresh to read the archive again.';
+    $('follow-refresh').focus();
+  };
+  $('follow-archive').hidden = false;
+  $('follow-heading').textContent = `Following saved ${municipalFollow.hazard} bulletins · ${municipalFollow.areaCode}`;
+  summary.textContent = 'Reading the local archive…';
+  function invalidateReplay(message) {
+    if (activeFollowedReplay) {
+      clearResults();
+      $('status').textContent = message;
+    }
+  }
+  async function refresh() {
+    if (loading || followExpired) return;
+    loading = true;
+    const started = revision;
+    try {
+      const response = await fetch(API + '/api/drill?follow=municipal', { signal: AbortSignal.timeout(50000) });
+      if (response.status === 404 || response.status === 409) return expireFollow();
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (followExpired || started !== revision) return;
+      if (!municipalFollow.followId || data.followId !== municipalFollow.followId ||
+          data.hazard !== municipalFollow.hazard || data.areaCode !== municipalFollow.areaCode) return expireFollow();
+      const rows = data.bulletins;
+      if (!Array.isArray(rows)) throw new Error('Missing bulletin list');
+      // Navigation and recovery both depend on a single, ordered timeline.
+      const ids = new Set();
+      let lastTime = -Infinity;
+      for (const row of rows) {
+        const time = Date.parse(row.issuedAt);
+        if (typeof row.id !== 'string' || !row.id.trim() || ids.has(row.id) ||
+            typeof row.issuedAt !== 'string' || !/T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(row.issuedAt) ||
+            !Number.isFinite(time) || time <= lastTime) throw new Error('Ambiguous bulletin');
+        ids.add(row.id);
+        lastTime = time;
+      }
+      const previous = displayed[select.selectedIndex - 1] ?? interrupted;
+      const selected = previous && rows.find(row => sameIssue(previous, row));
+      if (rows.length !== displayed.length || rows.some((row, index) => !sameIssue(row, displayed[index]))) {
+        select.replaceChildren(new Option('Choose a saved bulletin', ''));
+        for (const row of rows) {
+          const level = changedLevel(row) ? ' · Level ' + row.previousLevel + ' → ' + row.level :
+            row.level === null ? '' : ' · Level ' + row.level;
+          select.add(new Option(formatJst(row.issuedAt) + ' JST · ' + row.status + level, row.id));
+        }
+        select.value = selected?.id ?? '';
+      }
+      if (activeFollowedReplay && !rows.some(row => sameIssue(activeFollowedReplay.issue, row))) {
+        invalidateReplay('The previously selected bulletin is no longer available to replay.');
+      }
+      displayed = rows;
+      updatePosition();
+      $('follow-choices').hidden = !rows.length;
+      const omitted = data.unlistedReports > 0
+        ? ` · ${data.unlistedReports} report${data.unlistedReports === 1 ? '' : 's'} omitted this area` : '';
+      const attempt = data.oldestRetryAttemptMs;
+      const oldest = Number.isSafeInteger(attempt) && attempt > 0 && Number.isFinite(new Date(attempt).getTime())
+        ? ` · oldest retry last attempted ${formatJst(attempt)} JST` : '';
+      const retry = data.retryPending > 0 ? ` (including ${data.retryPending} awaiting retry)${oldest}` : '';
+      summary.textContent = `${data.municipality ?? data.areaCode} · ${data.start} to ${data.end} JST · ${rows.length} saved for this area${omitted} · ${data.pendingDownloads} pending for this product${retry} · checked ${formatJst(Date.now())} JST`;
+      if (previous && !selected) summary.textContent += ' · Previous selection changed or disappeared.';
+      else if (interrupted && selected) summary.textContent += ' · Selection restored. Replay requires a separate action.';
+      // A successful read ends recovery, even if the bulletin has left the date range.
+      interrupted = undefined;
+      forget.hidden = true;
+    } catch {
+      if (followExpired || started !== revision) return;
+      interrupted ??= displayed[select.selectedIndex - 1];
+      forget.hidden = !interrupted;
+      invalidateReplay('The previous replay was cleared because the archive could not be read.');
+      displayed = [];
+      select.replaceChildren();
+      updatePosition();
+      $('follow-choices').hidden = true;
+      summary.textContent = 'The archive could not be read. Check the collector and dev server log. Refresh to try again.';
+      if (interrupted) summary.textContent += ' The previous selection will return only if the same bulletin is available.';
+    } finally {
+      loading = false;
+    }
+  }
+  $('follow-refresh').onclick = refresh;
+  select.onchange = () => {
+    clearResults();
+    $('status').textContent = '';
+    updatePosition();
+  };
+  function selectSaved(index) {
+    if (index < 1 || index >= select.options.length || index === select.selectedIndex) return;
+    select.selectedIndex = index;
+    select.onchange();
+    select.focus();
+  }
+  previousButton.onclick = () => selectSaved(select.selectedIndex - 1);
+  nextButton.onclick = () => {
+    if (select.selectedIndex > 0) selectSaved(select.selectedIndex + 1);
+  };
+  previousChangeButton.onclick = () => selectSaved(changeIndex(-1));
+  changeButton.onclick = () => selectSaved(changeIndex(1));
+  latest.onclick = () => selectSaved(select.options.length - 1);
+  function discardReplay(message) {
+    // A refresh started before the mismatch cannot re-enable the previous choices.
+    revision++;
+    interrupted = undefined;
+    forget.hidden = true;
+    displayed = [];
+    select.replaceChildren();
+    updatePosition();
+    $('follow-choices').hidden = true;
+    summary.textContent = 'Refresh the archive and choose a saved bulletin again.';
+    clearResults();
+    $('status').textContent = message;
+  }
+  $('follow-replay').onclick = () => {
+    const issue = displayed.find(row => row.id === select.value);
+    if (!issue) { select.focus(); return; }
+    const { id, issuedAt, status, level, previousLevel } = issue;
+    run('jma-follow-municipality', $('follow-replay'), {
+      bulletinId: id, followId: municipalFollow.followId,
+      expectedIssue: { id, issuedAt, status, level, previousLevel },
+    }, { issue, discardReplay });
+  };
+  refresh();
+  setInterval(refresh, 60000);
+}
+for (const [key, label] of Object.entries(scenarios)) {
+  const b = Object.assign(document.createElement('button'), { className: 'btn' + (key === 'p2p-latest' ? ' ghost' : ' signal'), type: 'button', textContent: label });
+  if (key === 'jma-local-typhoon-history' && windHistory) {
+    const group = Object.assign(document.createElement('div'), { className: 'bulletin-choice' });
+    const select = Object.assign(document.createElement('select'), { id: key + '-report' });
+    const label = document.createElement(windHistory.reports.length ? 'label' : 'p');
+    if (windHistory.reports.length) label.htmlFor = select.id;
+    label.textContent = `Typhoon wind bulletins · forecast area ${windHistory.areaCode} · ${windHistory.range} JST`;
+    const counts = Object.assign(document.createElement('p'), { className: 'small muted',
+      textContent: `${windHistory.reports.length} saved report${windHistory.reports.length === 1 ? '' : 's'} in this period · ${windHistory.pendingDownloads} pending download${windHistory.pendingDownloads === 1 ? '' : 's'} across this product.` });
+    if (windHistory.retryPending > 0) {
+      counts.textContent += ' Awaiting retry: ' + windHistory.retryPending + '. ' +
+        (windHistory.oldestRetryAttemptJst ? 'Oldest outstanding attempt (JST): ' + windHistory.oldestRetryAttemptJst
+          : 'Attempt time unavailable.');
+    }
+    group.append(label, counts);
+    if (windHistory.reports.length) {
+      select.add(new Option('Choose an archived bulletin', ''));
+      for (const r of windHistory.reports) {
+        select.add(new Option([formatJst(r.issuedAt) + ' JST', r.storm, r.eventId, r.serial && ('#' + r.serial),
+          r.status, r.infoType].filter(Boolean).join(' · '), r.source));
+      }
+      const position = Object.assign(document.createElement('p'), { className: 'small', role: 'status', hidden: true });
+      const navigation = Object.assign(document.createElement('div'), { className: 'wind-navigation', hidden: true });
+      const step = textContent => Object.assign(document.createElement('button'),
+        { className: 'btn ghost', type: 'button', textContent, hidden: true });
+      const previous = step('Previous for this event');
+      const next = step('Next for this event');
+      const compare = step('Compare with previous saved forecast');
+      compare.className += ' wind-compare';
+      navigation.append(previous, next, compare);
+      function move(report) {
+        if (!report) return;
+        select.value = report.source;
+        select.onchange();
+        select.focus();
+      }
+      select.onchange = () => {
+        clearResults();
+        $('status').textContent = '';
+        const current = windHistory.reports.find(r => r.source === select.value);
+        // Preserve archive order, including corrections with the same serial. Keep exercises separate.
+        const related = current?.eventId?.trim() && current.status?.trim()
+          ? windHistory.reports.filter(r => r.eventId === current.eventId && r.status === current.status)
+          : [];
+        const index = related.indexOf(current);
+        previous.hidden = index <= 0;
+        next.hidden = index < 0 || index + 1 >= related.length;
+        previous.onclick = () => move(related[index - 1]);
+        next.onclick = () => move(related[index + 1]);
+        const prior = related[index - 1];
+        compare.hidden = !canCompareWind(prior, current);
+        compare.onclick = () => {
+          if (!compare.hidden) run(key, compare, {bulletinId: current.source, archiveId: windHistory.archiveId}, null, prior);
+        };
+        navigation.hidden = previous.hidden && next.hidden;
+        position.hidden = !current;
+        position.textContent = !current ? '' : index < 0
+          ? 'Event ID or publication status unavailable. Choose another bulletin from the list.'
+          : `Saved bulletin ${index + 1} of ${related.length} for ${current.eventId} (${current.status}) in this period. The archive may have gaps.`;
+      };
+      b.onclick = () => {
+        if (!select.value) { select.focus(); $('status').textContent = 'Choose a bulletin first.'; return; }
+        run(key, b, {bulletinId: select.value, archiveId: windHistory.archiveId});
+      };
+      group.append(select, position, navigation, b);
+    }
+    $('scen').append(group);
+  } else if (forecastAreas[key]) {
+    const group = Object.assign(document.createElement('div'), { className: 'bulletin-choice' });
+    const select = Object.assign(document.createElement('select'), { id: key + '-area' });
+    const areaLabel = Object.assign(document.createElement('label'), { htmlFor: select.id, textContent: 'JMA forecast area' });
+    select.add(new Option('Choose a forecast area', ''));
+    const districts = new Map();
+    for (const area of forecastAreas[key]) {
+      if (!districts.has(area.districtCode)) {
+        const district = Object.assign(document.createElement('optgroup'), { label: area.district });
+        districts.set(area.districtCode, district);
+        select.append(district);
+      }
+      districts.get(area.districtCode).append(new Option(area.name + ' (' + area.code + ')', area.code));
+    }
+    select.onchange = () => {
+      clearResults();
+      $('status').textContent = 'Select Preview to inspect the archived forecast.';
+    };
+    b.onclick = () => {
+      if (!select.value) { select.focus(); $('status').textContent = 'Choose a forecast area first.'; return; }
+      run(key, b, {areaCode: select.value});
+    };
+    group.append(areaLabel, select, b);
+    $('scen').append(group);
+  } else if (bulletins[key]) {
+    const group = Object.assign(document.createElement('div'), { className: 'bulletin-choice' });
+    b.id = key + '-preview';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-labelledby', b.id);
+    const select = Object.assign(document.createElement('select'), { id: key + '-bulletin' });
+    const groups = municipalTimelines[key];
+    const label = Object.assign(document.createElement('label'), { htmlFor: select.id, textContent: bulletins[key][0].sourceSha256 ? 'Archived municipal bulletin · issue time' : 'Exercise bulletin · 17 February 2026 (JST)' });
+    const area = Object.assign(document.createElement('select'), { id: key + '-municipality' });
+    if (groups) {
+      const areaLabel = Object.assign(document.createElement('label'), { htmlFor: area.id, textContent: 'Municipal forecast area' });
+      for (const place of groups.flatMap(g => g.areas).sort((a, b) => a.code.localeCompare(b.code))) {
+        area.add(new Option(place.name + ' (' + place.code + ')', place.code));
+      }
+      area.value = bulletins[key][0].municipality.code;
+      group.append(areaLabel, area);
+    }
+    function fillBulletins() {
+      const previous = select.value;
+      const rows = groups ? groups.find(g => g.areas.some(a => a.code === area.value)).bulletins : bulletins[key];
+      select.replaceChildren();
+      for (const entry of rows) {
+        const state = entry.status === '解除' ? 'Cancelled' : entry.level === null ? 'No warning or advisory' : 'Level ' + entry.level;
+        const change = entry.status === '継続' ? ' (continuing)' :
+          entry.previousLevel === null ? '' : ' (from level ' + entry.previousLevel + ')';
+        const time = entry.sourceSha256 ? entry.issuedAt : entry.issuedAt.slice(11, 16);
+        select.add(new Option(time + ' · ' + state + change, entry.id));
+      }
+      if (rows.some(row => row.id === previous)) select.value = previous;
+    }
+    fillBulletins();
+    function selectionChanged() {
+      clearResults();
+      $('status').textContent = 'Select a bulletin and run its replay.';
+    }
+    select.onchange = selectionChanged;
+    area.onchange = () => { fillBulletins(); selectionChanged(); };
+    b.onclick = () => run(key, b, {bulletinId: select.value, ...(groups && {areaCode: area.value})});
+    group.append(label, select, b);
+    $('scen').append(group);
+  } else {
+    b.onclick = () => run(key, b);
+    $('scen').append(b);
+  }
+}
+
+function clearResults() {
+  activeFollowedReplay = null;
+  $('volcano-report').hidden = true;
+  $('volcano-changes').replaceChildren();
+  $('volcano-comparison').hidden = true;
+  $('volcano-baseline').textContent = '';
+  $('volcano-between').hidden = true;
+  $('volcano-between').open = false;
+  $('volcano-between-earlier').hidden = true;
+  $('volcano-between-later').hidden = true;
+  intervalIndices = [];
+  $('volcano-between-filter').onchange = null;
+  $('volcano-between-filter').replaceChildren();
+  $('volcano-between-go').disabled = true;
+  $('volcano-between-choice').replaceChildren();
+  $('volcano-between-detail').textContent = '';
+  $('volcano-pairs').replaceChildren();
+  $('volcano-codes').replaceChildren();
+  showForecastSource(null, 'earlier-volcano');
+  $('volcano-place').textContent = '';
+  $('volcano-source').textContent = '';
+  $('volcano-time').textContent = '';
+  showForecastSource(null, 'volcano');
+  showForecastSource(null);
+  showForecastSource(null, 'wind');
+  $('forecast').hidden = true;
+  $('forecast-periods').open = false;
+  $('forecast-day').onchange = null;
+  $('forecast-day').replaceChildren();
+  $('forecast-visible').textContent = '';
+  $('forecast-intervals').replaceChildren();
+  $('forecast-summary').textContent = '';
+  $('forecast-cumulative').replaceChildren();
+  $('forecast-source').textContent = '';
+  $('wind-baseline').textContent = '';
+  $('bulletin-detail').textContent = '';
+  $('wind-comparison').hidden = true;
+  $('wind-differences').replaceChildren();
+  $('alert-lanes').hidden = false;
+  $('bulletin-detail').hidden = true;
+  $('s1').replaceChildren();
+  $('s2').replaceChildren();
+}
+
+function formatJst(value) {
+  return jstClock.format(new Date(value));
+}
+
+function showForecastSource(source, prefix = 'forecast') {
+  // Match the archive collector's REPORT_URL. A saved label alone is not a trusted link.
+  const valid = typeof source === 'string' &&
+    /^https:\/\/www\.data\.jma\.go\.jp\/developer\/xml\/data\/[A-Za-z0-9_-]+\.xml$/.test(source);
+  const link = $(prefix + '-link');
+  if (valid) link.href = source;
+  else link.removeAttribute('href');
+  $(prefix + '-origin').hidden = !valid;
+}
+
+function validVolcanoChange(change) {
+  return ['previousKind', 'previousCode', 'kind', 'code', 'condition']
+    .every(key => typeof change?.[key] === 'string' && change[key].trim());
+}
+
+function matchesVolcanoDetails(data, area) {
+  if (!area) return !data.volcano && !data.municipality &&
+    typeof data.projectionNote === 'string' && !!data.projectionNote.trim();
+  const town = data.municipality;
+  return !data.projectionNote && town?.code === area.code && town.name === area.name &&
+    data.volcano?.areaCode === volcanoHistory.volcanoCode && validVolcanoChange(data.volcano) &&
+    typeof data.volcano.area === 'string' && !!data.volcano.area.trim() &&
+    (area.hasWarning || area.hasResponse) &&
+    (area.hasWarning ? validVolcanoChange(town.warning) : town.warning === null) &&
+    (area.hasResponse ? validVolcanoChange(town.response) : town.response === null);
+}
+
+function readVolcano(result, selection) {
+  const report = volcanoHistory.reports.find(row => row.source === selection.bulletinId);
+  const area = report?.areas.find(row => row.code === selection.areaCode);
+  const data = result?.volcanoBulletin;
+  if (!report || !data || result.ok !== true || result.archiveId !== volcanoHistory.archiveId ||
+      data.source !== report.source || data.sourceSha256 !== report.sourceSha256 ||
+      data.issuedAt !== report.issuedAt || data.infoType !== report.infoType ||
+      typeof report.sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(report.sourceSha256) ||
+      (report.areas.length && !area) || !matchesVolcanoDetails(data, area)) {
+    throw new Error('The report did not match the selected volcano archive. Reload the drill console.');
+  }
+  return { report, area, data };
+}
+
+function volcanoGroups(data) {
+  return [['Volcano', data.volcano], ['Municipal warning', data.municipality.warning],
+    ['Municipal response', data.municipality.response]];
+}
+
+function showVolcanoComparison(current, earlier) {
+  const reports = volcanoHistory.reports;
+  const start = reports.indexOf(earlier.report), end = reports.indexOf(current.report);
+  if (!earlier.area || !current.area || earlier.area.code !== current.area.code || start < 0 || start >= end) {
+    throw new Error('Select two saved reports for the same municipality in archive order.');
+  }
+  const baseline = earlier.data;
+  const between = reports.slice(start + 1, end);
+  const groups = { all: [], town: [], other: [], source: [] };
+  for (const [offset, report] of between.entries()) {
+    const index = start + offset + 1;
+    const group = !report.areas.length ? 'source'
+      : report.areas.some(area => area.code === current.area.code) ? 'town' : 'other';
+    groups.all.push(index);
+    groups[group].push(index);
+  }
+  showForecastSource(baseline.source, 'earlier-volcano');
+  $('volcano-baseline').textContent = [
+    `Earlier report ${start + 1} · ${formatJst(baseline.issuedAt)} JST · ${baseline.infoType}`,
+    `${earlier.area.name} (${earlier.area.code})`,
+    `Selected report ${end + 1} · Intervening saved records: ${end - start - 1}`,
+    `Listing this town: ${groups.town.length} · Source records only: ${groups.source.length} · Other municipalities only: ${groups.other.length}`,
+    `Earlier source: ${baseline.source} · SHA-256 ${baseline.sourceSha256}`,
+  ].join(' · ');
+  if (between.length) {
+    const choice = $('volcano-between-choice');
+    const options = $('volcano-issue').children;
+    const filter = $('volcano-between-filter');
+    for (const [key, label] of [['all', 'All records'], ['town', 'Lists ' + current.area.code],
+        ['other', 'Other municipalities only'], ['source', 'Source records only']]) {
+      filter.add(new Option(label + ' (' + groups[key].length + ')', key));
+    }
+    filter.onchange = () => {
+      const selected = intervalIndices[choice.selectedIndex];
+      intervalIndices = Object.hasOwn(groups, filter.value) ? groups[filter.value] : [];
+      choice.replaceChildren();
+      for (const index of intervalIndices) {
+        choice.add(new Option(options[index].text, reports[index].source));
+      }
+      const retained = intervalIndices.indexOf(selected);
+      if (retained >= 0) choice.selectedIndex = retained;
+      choice.onchange();
+    };
+    $('volcano-between').hidden = false;
+    filter.onchange();
+  }
+  const previous = new Map(volcanoGroups(baseline));
+  for (const [name, change] of volcanoGroups(current.data)) {
+    const row = document.createElement('tr');
+    row.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: name }));
+    const prior = previous.get(name);
+    for (const group of [prior, change]) {
+      const cell = document.createElement('td');
+      if (group) {
+        cell.lang = 'ja';
+        cell.textContent = `${group.kind} (${group.code})`;
+      } else cell.textContent = 'Not listed';
+      row.append(cell);
+    }
+    $('volcano-pairs').append(row);
+    const detail = document.createElement('li');
+    if (!prior || !change) detail.textContent = name + ' · Comparison unavailable';
+    else {
+      const label = prior.code === change.previousCode ? 'Codes match' : 'Codes differ';
+      detail.textContent = [name, label, 'Earlier ' + prior.code, 'Selected previous ' + change.previousCode].join(' · ');
+    }
+    $('volcano-codes').append(detail);
+  }
+  $('volcano-comparison').hidden = false;
+}
+
+function showVolcano(current, earlier) {
+  const { area, data } = current;
+  if (earlier) showVolcanoComparison(current, earlier);
+  $('volcano-place').textContent = '[DRILL] ' + (area
+    ? `${data.volcano.area} · ${area.name} (${area.code})` : data.title || 'Volcanic bulletin');
+  $('volcano-time').textContent = [formatJst(data.issuedAt) + ' JST', data.infoType,
+    data.publishedAt && 'Published ' + data.publishedAt, data.projectionNote].filter(Boolean).join(' · ');
+  $('volcano-table').hidden = !area;
+  if (area) {
+    for (const [name, change] of volcanoGroups(data)) {
+      const row = document.createElement('tr');
+      row.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: name }));
+      if (change) {
+        for (const value of [change.previousKind, change.kind, change.condition])
+          row.append(Object.assign(document.createElement('td'), { textContent: value, lang: 'ja' }));
+      } else {
+        row.append(Object.assign(document.createElement('td'), { colSpan: 3, textContent: 'Municipality not listed in this group' }));
+      }
+      $('volcano-changes').append(row);
+    }
+  }
+  $('volcano-source').textContent = `Source: ${data.source} · SHA-256 ${data.sourceSha256}`;
+  showForecastSource(data.source, 'volcano');
+  $('alert-lanes').hidden = true;
+  $('volcano-report').hidden = false;
+  $('status').textContent = 'Archived volcanic report · 0 alerts sent';
+}
+
+function showForecast(forecast) {
+  const {area, forecastStart, storm, intervalHours} = forecast;
+  const start = Date.parse(forecastStart);
+  const at = hours => formatJst(start + hours * 3600000);
+  const row = (label, probability) => {
+    const tr = document.createElement('tr');
+    tr.append(Object.assign(document.createElement('th'), {scope:'row', textContent:label}),
+      Object.assign(document.createElement('td'), {textContent:probability + '%'}));
+    return tr;
+  };
+  $('forecast-summary').textContent = `[DRILL] ${storm} · ${area.district} / ${area.name} (${area.code}). The published chance of all or part of this area entering the storm zone within 24 hours was ${area.cumulative[0]}%.`;
+  $('forecast-source').textContent = `Forecast start: ${at(0)} JST · Bulletin issued: ${formatJst(forecast.issuedAt)} JST · JMA ${forecast.eventId}, bulletin ${forecast.serial}`;
+  if (forecast.source) $('forecast-source').textContent += ' · SHA-256 ' + forecast.sourceSha256;
+  showForecastSource(forecast.source);
+  $('forecast-cumulative').replaceChildren(...area.cumulative.map((p, i) => row(forecast.cumulativeHours[i] + ' hours', p)));
+  const periods = area.threeHourly.map((p, i) => ({
+    day: jstDay.format(start + i * intervalHours * 3600000),
+    tr: row(at(i * intervalHours) + ' – ' + at((i + 1) * intervalHours), p),
+  }));
+  const dates = new Set(periods.map(period => period.day));
+  const filter = $('forecast-day');
+  filter.replaceChildren(new Option('All dates', ''), ...Array.from(dates, day => new Option(day, day)));
+  filter.value = '';
+  function showDay() {
+    const shown = periods.filter(period => !filter.value || period.day === filter.value);
+    $('forecast-intervals').replaceChildren(...shown.map(period => period.tr));
+    $('forecast-visible').textContent = `Showing ${shown.length} of ${periods.length} periods.`;
+  }
+  filter.onchange = showDay;
+  showDay();
+  $('alert-lanes').hidden = true;
+  $('forecast').hidden = false;
+  $('status').textContent = forecast.source ? 'Historical issuance · later bulletins may revise these values · 0 alerts sent' : 'Archived forecast preview · 0 alerts sent';
+}
+
+function canCompareWind(prior, current) {
+  if (!prior || !current || prior.noticeOnly || current.noticeOnly || prior.source === current.source || !current.storm ||
+      current.status !== '通常' || current.infoType !== '発表' || prior.infoType !== '発表' ||
+      prior.storm !== current.storm || !(Date.parse(prior.issuedAt) < Date.parse(current.issuedAt))) return false;
+  // An unidentified intervening notice might belong to this event. Never step past it.
+  const reports = windHistory.reports;
+  return !reports.slice(reports.indexOf(prior) + 1, reports.indexOf(current))
+    .some(r => !r.eventId?.trim() || (r.eventId === current.eventId && !r.status?.trim()));
+}
+
+function validWindTable(forecast) {
+  const { area, forecastStart, intervalHours, cumulativeHours } = forecast;
+  const probabilities = (values, length) => Array.isArray(values) && values.length === length &&
+    values.every(p => Number.isInteger(p) && p >= 0 && p <= 100);
+  return area?.code === windHistory.areaCode &&
+    [area.name, area.district, area.districtCode].every(v => typeof v === 'string' && v.trim()) &&
+    typeof forecastStart === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(forecastStart) &&
+    Number.isFinite(Date.parse(forecastStart)) && intervalHours === 3 &&
+    Array.isArray(cumulativeHours) && cumulativeHours.length === 5 &&
+    cumulativeHours.every((hours, index) => hours === 24 * (index + 1)) &&
+    probabilities(area.cumulative, 5) && probabilities(area.threeHourly, 40);
+}
+
+function matchesWind(result, expected) {
+  const actual = result?.forecast ?? result?.forecastNotice;
+  return windHistory.archiveId && result?.archiveId === windHistory.archiveId && result.ok === true &&
+    expected && actual && !!result.forecast !== !!result.forecastNotice &&
+    expected.noticeOnly === !!result.forecastNotice &&
+    typeof expected.sourceSha256 === 'string' && /^[a-f0-9]{64}$/.test(expected.sourceSha256) &&
+    actual.sourceSha256 === expected.sourceSha256 &&
+    (result.forecast ? validWindTable(actual) :
+      typeof actual.notice === 'string' && !!actual.notice.trim() && !actual.area) &&
+    ['source', 'issuedAt', 'eventId', 'serial', 'infoType', 'status', 'storm'].every(k => actual[k] === expected[k]);
+}
+
+function showWindChanges(earlier, selected) {
+  const step = 3 * 3600000;
+  const from = Date.parse(selected.forecastStart);
+  const shift = (from - Date.parse(earlier.forecastStart)) / step;
+  if (!Number.isInteger(shift) || Math.abs(shift) >= 40 ||
+      !['districtCode', 'district', 'name'].every(k => earlier.area[k] && earlier.area[k] === selected.area[k])) {
+    throw new Error('No comparable three-hour periods for this area. Inspect the bulletins separately.');
+  }
+  const rows = [];
+  selected.area.threeHourly.forEach((value, i) => {
+    const previous = earlier.area.threeHourly[i + shift];
+    if (previous === undefined || previous === value) return;
+    const tr = document.createElement('tr');
+    const period = formatJst(from + i * step) + ' – ' + formatJst(from + (i + 1) * step);
+    tr.append(Object.assign(document.createElement('th'), {scope:'row', textContent:period}),
+      Object.assign(document.createElement('td'), {textContent:previous + '%'}),
+      Object.assign(document.createElement('td'), {textContent:value + '%'}));
+    rows.push(tr);
+  });
+  $('wind-baseline').textContent = `Earlier bulletin ${earlier.serial} · ${formatJst(earlier.issuedAt)} JST. Saved history may have gaps.`;
+  $('wind-counts').textContent = `${rows.length} of ${40 - Math.abs(shift)} shared periods changed. Only identical time windows are compared.`;
+  $('wind-differences').replaceChildren(...rows);
+  $('wind-changes').hidden = !rows.length;
+  $('wind-comparison').hidden = false;
+  $('wind-baseline').textContent += ' SHA-256 ' + earlier.sourceSha256;
+  showForecastSource(earlier.source, 'wind');
+}
+
+async function run(scenario, button, selection = {}, followedReplay = null, prior = null) {
+  document.querySelectorAll('.scen button, .scen select').forEach((b) => (b.disabled = true));
+  clearResults();
+  activeFollowedReplay = followedReplay;
   $('status').textContent = `Running “${button.textContent}”…`;
   try {
-    const res = await fetch(API + '/api/drill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: $('secret').value, scenario }), signal: AbortSignal.timeout(90000) });
+    const secret = $('secret').value;
+    const inspect = fields => fetch(API + '/api/drill', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret, scenario, ...fields }), signal: AbortSignal.timeout(90000) });
+    const res = await inspect(selection);
+    if (followedReplay && activeFollowedReplay !== followedReplay) return;
+    if (followedReplay && res.status === 401) {
+      activeFollowedReplay = null;
+      $('status').textContent = 'Wrong drill secret. Check it before replaying.';
+      return;
+    }
+    if (followedReplay && res.status === 409) return expireFollow();
+    if (followedReplay && [400, 412, 503].includes(res.status))
+      return followedReplay.discardReplay('The selected bulletin could not be verified. Refresh the archive before trying again.');
+    if (followedReplay && !res.ok) throw new Error('Replay unavailable');
     const r = await res.json();
+    if (followedReplay && activeFollowedReplay !== followedReplay) return;
     if (!res.ok) throw new Error(r.error);
+    if (scenario === volcanoScenario) {
+      const current = readVolcano(r, selection);
+      if (!prior) return showVolcano(current);
+      const earlierSelection = { ...selection, bulletinId: prior.source };
+      const original = await inspect(earlierSelection);
+      if (!original.ok) throw new Error('Previous volcanic report unavailable. Reload the drill console.');
+      const earlier = readVolcano(await original.json(), earlierSelection);
+      return showVolcano(current, earlier);
+    }
+    if (followedReplay && (r?.ok !== true || r.forecastNotice || r.forecast ||
+        !sameIssue(followedReplay.issue, r.bulletin) || r.bulletin.municipality?.code !== municipalFollow.areaCode)) {
+      return followedReplay.discardReplay('Replay result did not match the selected bulletin. Refresh the archive before trying again.');
+    }
+    if (followedReplay && !completeMunicipalReplay(r)) throw new Error('Incomplete replay');
+    if (scenario === 'jma-local-typhoon-history') {
+      const expected = windHistory.reports.find(report => report.source === selection.bulletinId);
+      if (!matchesWind(r, expected)) {
+        $('status').textContent = 'Forecast did not match the selected archive and area. Reload the drill console.';
+        return;
+      }
+      if (prior && r.forecast) {
+        const original = await inspect({ ...selection, bulletinId: prior.source });
+        if (!original.ok) throw new Error('Previous bulletin unavailable. Reload the drill console.');
+        const data = await original.json();
+        if (!matchesWind(data, prior) || !data.forecast)
+          throw new Error('Previous bulletin did not match the selected archive and area. Reload the drill console.');
+        showWindChanges(data.forecast, r.forecast);
+      }
+    }
+    if (r.forecastNotice) {
+      const f = r.forecastNotice;
+      $('alert-lanes').hidden = true;
+      $('bulletin-detail').textContent = [formatJst(f.issuedAt) + ' JST', f.status, f.infoType, f.notice, 'SHA-256 ' + f.sourceSha256].filter(Boolean).join(' · ');
+      $('bulletin-detail').hidden = false;
+      showForecastSource(f.source);
+      $('status').textContent = 'Archived bulletin metadata · 0 alerts sent';
+      return;
+    }
+    if (r.forecast) { showForecast(r.forecast); return; }
     const sent = r.deliveries.filter((d) => d.status === 'sent').length;
     const sim = r.deliveries.filter((d) => d.status === 'simulated').length;
     $('status').textContent = `Done in ${(r.ms / 1000).toFixed(1)} s · ${sent} sent · ${sim} simulated · ${r.events.length} event stages`;
+    if (r.bulletin) {
+      const b = r.bulletin;
+      const outcome = b.status === '解除' ? 'The bulletin records a cancellation.' :
+        b.status === '発表警報・注意報はなし' ? 'No warning or advisory was reported.' :
+        b.sourceSha256 && b.status !== '発表' ? 'Status update only.' :
+        r.events.length ? '' : followedReplay ? 'No event stages were returned for this drill.' :
+        'This level is below the alert threshold.';
+      $('bulletin-detail').textContent = `[DRILL] ${b.issuedAt} · ${b.municipality.name} (${b.municipality.code}) · ${b.warning ? b.warning + ' · ' : ''}${b.status}. ${outcome}`;
+      $('bulletin-detail').hidden = false;
+    }
     for (const p of r.previews.filter((x) => x.stage === 1)) {
       $('s1').insertAdjacentHTML('beforeend', `<div class="msg"><div class="meta"><b>${esc(p.pref)}</b><span class="pill">${esc(p.lang)}</span></div>${esc(p.text)}</div>`);
     }
@@ -84,9 +1231,14 @@ async function run(scenario, button) {
         <br><a class="small" href="${esc(safeLink(p.link))}" target="_blank" rel="noopener">Open the link they receive →</a></div>`);
     }
   } catch (err) {
+    if (followedReplay && activeFollowedReplay !== followedReplay) return;
+    if (followedReplay)
+      return followedReplay.discardReplay('The drill result could not be confirmed. Check the dev server log before replaying.');
+    if (scenario === 'jma-local-typhoon-history' || scenario === volcanoScenario) clearResults();
     $('status').textContent = `Error: ${err.message}`;
   } finally {
-    document.querySelectorAll('.scen .btn').forEach((b) => (b.disabled = false));
+    document.querySelectorAll('.scen button, .scen select').forEach((b) => (b.disabled = false));
+    syncVolcanoControls?.();
   }
 }
 </script>
