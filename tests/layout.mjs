@@ -220,7 +220,9 @@ async function auditLayout(page, scenario) {
   if (result.clipped.length) problems.push(`clipped text: ${JSON.stringify(result.clipped)}`);
   if (result.lineCollisions.length) problems.push(`line collisions: ${JSON.stringify(result.lineCollisions)}`);
   if (result.headerPairs.length) problems.push(`header collisions: ${JSON.stringify(result.headerPairs)}`);
-  if (result.actualLanguage !== expectedDocumentLanguage(scenario.language)) {
+  const expected = scenario.viewport === "compact-phone" && scenario.language === "zh"
+    ? "zh-Hans" : expectedDocumentLanguage(scenario.language);
+  if (result.actualLanguage !== expected) {
     problems.push(`document language is ${result.actualLanguage || "missing"}`);
   }
   return problems;
@@ -305,6 +307,13 @@ async function testScenario(page, origin, scenario) {
     await page.locator(selector).selectOption(scenario.language);
   }
 
+  if (scenario.viewport === "compact-phone") {
+    await page.locator("#lang").selectOption(scenario.language, { timeout: 4000 });
+    const active = scenario.route.includes("daiboju-mock");
+    const canSubmit = await page.locator("#submit:enabled").count() === 1;
+    if (active !== canSubmit) throw new Error("Unexpected Daiboju sign-up availability");
+  }
+
   await waitForStableText(page);
   return [
     ...(await auditLayout(page, scenario)),
@@ -324,7 +333,9 @@ async function runViewport(browser, origin, viewport) {
   await page.route(/googletagmanager|goatcounter|unpkg\.com/, route => route.abort());
   await page.route(/\/api\/(config|guidance|drill|subscribe)(\?|$)/, daibojuMock);
 
-  const scenarios = viewport.routes?.map(route => ({ route, language: "en", viewport: viewport.name })) ?? [
+  const scenarios = viewport.routes?.flatMap(route =>
+    DAIBOJU_FIXTURES.config.templateLanguages.map(language => ({ route, language, viewport: viewport.name }))
+  ) ?? [
     ...SHARED_LANGUAGES.flatMap(language => [
       { route: "/", language, viewport: viewport.name },
       { route: "/app/", language, viewport: viewport.name },
