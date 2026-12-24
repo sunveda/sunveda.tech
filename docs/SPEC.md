@@ -35,8 +35,9 @@ shipped/in-flight/planned status changes.
 | AEDoko emergency finder `/app/aedoko/` | shipped | Vendored static bundle from `sunveda/aedoko` |
 | AEDoko on-demand interactive map | shipped | Lazy MapLibre bundle, loads only when opened |
 | Daiboju disaster-alert pages `/app/daiboju/` | shipped (test mode) | Listed as live 2026-11-12. Static pages synced from `sunveda/daiboju`; Cloud Run service `daiboju-668725030350.asia-northeast1.run.app`. Sign-up open on the site and covered by `privacy.html`; the service also needs `SIGNUP_OPEN=1`. Until real channels and a persistent store are configured, alerts are simulated (`CHANNELS_DRY_RUN=1`), sign-ups live in memory, and the sign-up page shows a test-mode notice |
+| Daiboju archive console and sign-up checks | in-flight | Sync [Daiboju #102](https://github.com/sunveda/daiboju/pull/102) at `7252e87`. Drill controls depend on the scenarios the service offers. The local municipal archive stays on the developer’s machine. Preserve the site API origin and the sign-up gate. The sign-up page incorporates the seven-language form from [#81](https://github.com/sunveda/sunveda.tech/pull/81) with receipt verification and LINE code expiry. Native language review remains pending. |
 | AEDoko community contribution pipeline | shipped | Issue Forms → unverified draft proposal PR; import/validation stays a separate manual step |
-| Multilingual layout regression QA | shipped | Playwright, 220 route/language/viewport combinations |
+| Multilingual layout regression QA | shipped | Playwright, 234 route/language/viewport combinations including both compact Daiboju screens in all seven languages |
 | RSVP parking page `/rsvp/` | shipped | Bilingual thank-you, redirects home; original invitation content archived under `docs/archive/` |
 | Event feedback guest form (`/feedback/`) | shipped | Name + at least one contact method + overall experience + privacy acknowledgement required; food/decoration/cake/biryani questions and video upload optional |
 | Event feedback host dashboard (`/feedback/admin/`) | shipped | Private password session, paginated review, CSV export |
